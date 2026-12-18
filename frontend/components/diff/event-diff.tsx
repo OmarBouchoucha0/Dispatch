@@ -130,8 +130,27 @@ export function EventDiff({
       }
     }
 
+    const beforeDevices = new Map(devicesBefore.map((device) => [device.id, device]))
+    const afterDevices = new Map(devicesAfter.map((device) => [device.id, device]))
+    for (const id of new Set([...beforeDevices.keys(), ...afterDevices.keys()])) {
+      const before = beforeDevices.get(id)
+      const after = afterDevices.get(id)
+      if (before?.name === after?.name) continue
+
+      const changeType = !before ? "added" : !after ? "removed" : "changed"
+      files.push({
+        key: `device::${id}`,
+        deviceID: id,
+        deviceName: after?.name ?? before?.name,
+        name: !before ? "Device added" : !after ? "Device removed" : "Device renamed",
+        oldContent: before ? JSON.stringify({ name: before.name }, null, 2) : "",
+        newContent: after ? JSON.stringify({ name: after.name }, null, 2) : "",
+        changeType,
+      })
+    }
+
     return files
-  }, [effectiveBefore, configsAfter])
+  }, [effectiveBefore, configsAfter, devicesBefore, devicesAfter])
 
   const tree = useMemo(() => {
     const folderMap = new Map<string, TreeNode>()
@@ -171,16 +190,6 @@ export function EventDiff({
   const selectedFile = effectiveSelectedKey
     ? diffFiles.find((f) => f.key === effectiveSelectedKey) ?? null
     : null
-
-  const changedCount = diffFiles.filter(
-    (f) => f.changeType === "changed"
-  ).length
-  const addedCount = diffFiles.filter(
-    (f) => f.changeType === "added"
-  ).length
-  const removedCount = diffFiles.filter(
-    (f) => f.changeType === "removed"
-  ).length
 
   const diffFile =
     selectedFile && effectiveSelectedKey

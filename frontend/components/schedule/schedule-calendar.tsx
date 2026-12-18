@@ -41,57 +41,97 @@ export function ScheduleCalendar() {
     if (!el) return
     const buttons = el.querySelectorAll<HTMLButtonElement>(".fc-header-toolbar button")
     buttons.forEach((btn) => btn.removeAttribute("title"))
-    el.querySelectorAll<HTMLButtonElement>(
-      ".fc-dayGridMonth-button, .fc-timeGridWeek-button"
-    ).forEach((btn) => {
-      btn.addEventListener("click", () => btn.blur())
-    })
+    const blurButton = (event: Event) => {
+      const target = event.target
+      if (!(target instanceof Element)) return
+      const button = target.closest<HTMLButtonElement>(
+        ".fc-dayGridMonth-button, .fc-timeGridWeek-button"
+      )
+      button?.blur()
+    }
+    el.addEventListener("click", blurButton)
+    return () => el.removeEventListener("click", blurButton)
   })
 
   async function handleSyncEvent(event: ScheduleEvent) {
     const { configs: currentConfigs } = useConfigStore.getState()
     const currentDevices = useDeviceStore.getState().devices
 
-    const referencedIDs = new Set(event.configsAfter.map((c) => c.device_id))
-
-    const newDevices = Array.from(referencedIDs)
-      .filter((id: string) => !currentDevices.some((d) => d.id === id))
-      .map((id) => {
-        const eventItem = event.configsAfter.find((c) => c.device_id === id)
-        return {
-          id,
-          name: eventItem?.device_name ?? `Device-${id.slice(0, 8)}`,
-          created_at: new Date().toISOString(),
-        }
-      })
-
-    const allDevices = [
-      ...currentDevices.filter((d) => referencedIDs.has(d.id)),
-      ...newDevices,
-    ]
+    const devicesAfter = event.devicesAfter.length > 0
+      ? event.devicesAfter
+      : Array.from(new Map(event.configsAfter.map((config) => [
+          config.device_id,
+          { id: config.device_id, name: config.device_name ?? config.device_id },
+        ])).values())
+    const deviceIDMap = new Map<string, string>()
+    const allDevices = devicesAfter.map((device) => {
+      const existing = currentDevices.find((current) =>
+        current.id === device.id ||
+        (device.id.startsWith("local-") && current.name === device.name)
+      )
+      const id = existing?.id ?? device.id
+      deviceIDMap.set(device.id, id)
+      return existing
+        ? { ...existing, name: device.name }
+        : { id, name: device.name, created_at: new Date().toISOString() }
+    })
 
     useDeviceStore.setState({ devices: allDevices })
 
     const newConfigs = event.configsAfter.map((item) => {
+      const deviceID = deviceIDMap.get(item.device_id) ?? item.device_id
       const existing = currentConfigs.find(
-        (c) => c.device_id === item.device_id && c.name === item.name
+        (c) => c.device_id === deviceID && c.name === item.name
       )
-      const device = allDevices.find((d) => d.id === item.device_id)
+      const device = allDevices.find((d) => d.id === deviceID)
 
       if (existing) {
-        return { ...existing, content: item.content }
+        return {
+          ...existing,
+          device_name: device?.name ?? existing.device_name,
+          content: item.content,
+        }
       }
 
       return {
-        id: `${item.device_id}::${item.name}`,
-        device_id: item.device_id,
-        device_name: device?.name ?? item.device_id,
+        id: `${deviceID}::${item.name}`,
+        device_id: deviceID,
+        device_name: device?.name ?? deviceID,
         name: item.name,
         content: item.content,
       }
     })
 
-    useConfigStore.setState({ configs: newConfigs })
+    const configState = useConfigStore.getState()
+    const findReplacement = (config: (typeof currentConfigs)[number]) =>
+      newConfigs.find((next) => next.id === config.id) ??
+      newConfigs.find((next) => next.device_id === config.device_id && next.name === config.name)
+    const openedConfigs = configState.openedConfigs.flatMap((config) => {
+      const replacement = findReplacement(config)
+      return replacement ? [replacement] : []
+    })
+    const selectedConfig = configState.selectedConfig
+      ? findReplacement(configState.selectedConfig) ?? null
+      : null
+    const activeConfigSource = configState.configs.find(
+      (config) => config.id === configState.activeConfig
+    )
+    const activeReplacement = activeConfigSource
+      ? findReplacement(activeConfigSource)
+      : null
+
+    for (const config of configState.configs) {
+      if (!findReplacement(config)) {
+        useEditorStore.getState().closeFile(config.id)
+      }
+    }
+
+    useConfigStore.setState({
+      configs: newConfigs,
+      openedConfigs,
+      selectedConfig,
+      activeConfig: activeReplacement?.id ?? openedConfigs[0]?.id ?? null,
+    })
 
     for (const config of newConfigs) {
       const content =

@@ -144,8 +144,9 @@ export function SideBar() {
 
       <Tooltip >
         <TooltipTrigger asChild>
-          <SidebarIcon icon={Files}
-            onPointerDown={(e) => { e.preventDefault(); setView("files") }}
+            <SidebarIcon icon={Files}
+            aria-label="Files"
+            onClick={() => setView("files")}
             active={view === "files"}
           />
         </TooltipTrigger>
@@ -156,8 +157,9 @@ export function SideBar() {
 
       <Tooltip >
         <TooltipTrigger asChild>
-          <SidebarIcon icon={Clock}
-            onPointerDown={(e) => { e.preventDefault(); setView("schedule") }}
+            <SidebarIcon icon={Clock}
+            aria-label="Schedule"
+            onClick={() => setView("schedule")}
             active={view === "schedule"}
           />
         </TooltipTrigger>
@@ -171,7 +173,8 @@ export function SideBar() {
           <Tooltip >
             <TooltipTrigger asChild>
               <SidebarIcon icon={ScrollText}
-                onPointerDown={(e) => { e.preventDefault(); setView("logs") }}
+                aria-label="Logs"
+                onClick={() => setView("logs")}
                 active={view === "logs"}
               />
             </TooltipTrigger>
@@ -183,7 +186,8 @@ export function SideBar() {
           <Tooltip >
             <TooltipTrigger asChild>
               <SidebarIcon icon={Users}
-                onPointerDown={(e) => { e.preventDefault(); setView("users") }}
+                aria-label="Users"
+                onClick={() => setView("users")}
                 active={view === "users"}
               />
             </TooltipTrigger>
@@ -195,7 +199,8 @@ export function SideBar() {
           <Tooltip >
             <TooltipTrigger asChild>
               <SidebarIcon icon={Monitor}
-                onPointerDown={(e) => { e.preventDefault(); setView("devices") }}
+                aria-label="Devices"
+                onClick={() => setView("devices")}
                 active={view === "devices"}
               />
             </TooltipTrigger>
@@ -214,7 +219,7 @@ export function SideBar() {
         }}>
           <Tooltip>
             <TooltipTrigger asChild>
-              <SidebarIcon icon={User} onClick={() => { setSettingsOpen(false); setCommitDialogOpen(false); syncFormFromUser(); setAccountOpen(true) }} />
+              <SidebarIcon icon={User} aria-label="Account" onClick={() => { setSettingsOpen(false); setCommitDialogOpen(false); syncFormFromUser(); setAccountOpen(true) }} />
             </TooltipTrigger>
             <TooltipContent side="right">
               <p>Account</p>
@@ -268,12 +273,12 @@ export function SideBar() {
 
                   <div className="grid grid-cols-[120px_1fr] items-center gap-4">
                     <Label htmlFor="newPassword">New Password</Label>
-                    <Input id="newPassword" type="password" value={newPassword} onChange={(e) => setNewPassword(e.target.value)} />
+                    <Input id="newPassword" type="password" value={newPassword} onChange={(e) => setNewPassword(e.target.value)} minLength={8} maxLength={72} />
                   </div>
 
                   <div className="grid grid-cols-[120px_1fr] items-center gap-4">
                     <Label htmlFor="confirmPassword">Confirm Password</Label>
-                    <Input id="confirmPassword" type="password" value={confirmPassword} onChange={(e) => setConfirmPassword(e.target.value)} />
+                    <Input id="confirmPassword" type="password" value={confirmPassword} onChange={(e) => setConfirmPassword(e.target.value)} minLength={8} maxLength={72} />
                   </div>
 
                 </div>
@@ -290,7 +295,7 @@ export function SideBar() {
         <Dialog open={settingsOpen} onOpenChange={setSettingsOpen}>
           <Tooltip>
             <TooltipTrigger asChild>
-              <SidebarIcon icon={Settings} onClick={() => { setAccountOpen(false); setCommitDialogOpen(false); setSettingsOpen(true) }} />
+              <SidebarIcon icon={Settings} aria-label="Settings" onClick={() => { setAccountOpen(false); setCommitDialogOpen(false); setSettingsOpen(true) }} />
             </TooltipTrigger>
             <TooltipContent side="right">
               <p>Settings</p>
@@ -306,9 +311,9 @@ export function SideBar() {
             </DialogHeader>
             <div className="grid gap-4 py-4">
               <div className="grid grid-cols-[100px_1fr] items-center gap-4">
-                <Label>Font</Label>
+                <Label htmlFor="editor-font">Font</Label>
                 <Select value={editorFont} onValueChange={setEditorFont}>
-                  <SelectTrigger className="w-full">
+                  <SelectTrigger id="editor-font" className="w-full">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
@@ -320,8 +325,9 @@ export function SideBar() {
                 </Select>
               </div>
               <div className="grid grid-cols-[100px_1fr] items-center gap-4">
-                <Label>Font Size</Label>
+                <Label htmlFor="editor-font-size">Font Size</Label>
                 <Input
+                  id="editor-font-size"
                   type="number"
                   min={10}
                   max={32}
@@ -334,9 +340,9 @@ export function SideBar() {
                 />
               </div>
               <div className="grid grid-cols-[100px_1fr] items-center gap-4">
-                <Label>Theme</Label>
+                <Label htmlFor="app-theme">Theme</Label>
                 <Select value={theme} onValueChange={setTheme}>
-                  <SelectTrigger className="w-full">
+                  <SelectTrigger id="app-theme" className="w-full">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
@@ -352,7 +358,7 @@ export function SideBar() {
 
         <Tooltip>
           <TooltipTrigger asChild>
-            <SidebarIcon icon={LogOut} onClick={handleLogout} />
+            <SidebarIcon icon={LogOut} aria-label="Logout" onClick={handleLogout} />
           </TooltipTrigger>
           <TooltipContent side="right">
             <p>Logout</p>

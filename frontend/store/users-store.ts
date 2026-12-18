@@ -49,17 +49,19 @@ export const useUserStore = create<UsersStore>((set, get) => ({
   },
 
   updateUser: async (id, fields) => {
-    await apiFetch(`${API_URL}/user/${id}`, {
+    const res = await apiFetch(`${API_URL}/user/${id}`, {
       method: "PUT",
       body: JSON.stringify(fields),
     })
+    if (!res.ok) throw new Error(await res.text() || "Failed to update user")
     await get().sync()
   },
 
   deleteUser: async (id) => {
-    await apiFetch(`${API_URL}/user/${id}`, {
+    const res = await apiFetch(`${API_URL}/user/${id}`, {
       method: "DELETE",
     })
+    if (!res.ok) throw new Error(await res.text() || "Failed to delete user")
     await get().sync()
   },
 

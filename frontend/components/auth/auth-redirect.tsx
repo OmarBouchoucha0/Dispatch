@@ -1,30 +1,17 @@
 "use client"
 
 import { useEffect } from "react"
-import { API_URL } from "@/lib/api"
 import { useRouter } from "next/navigation"
+import { useAuth } from "./auth-provider"
 
 export function AuthRedirect() {
   const router = useRouter()
+  const { user, loading } = useAuth()
 
   useEffect(() => {
-    async function checkUser() {
-      const res = await fetch(`${API_URL}/user/me`, {
-        credentials: "include",
-      })
-
-      if (res.ok) {
-        router.push("/files")
-        return
-      }
-
-      if (res.status === 401) {
-        return
-      }
-      console.error("Unexpected error:", res.status)
+    if (!loading && user) {
+      router.push("/files")
     }
-
-    checkUser()
-  }, [router])
+  }, [loading, router, user])
   return null
 }

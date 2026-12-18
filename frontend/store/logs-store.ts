@@ -48,17 +48,19 @@ export const useLogsStore = create<LogsStore>((set, get) => ({
   },
 
   updateLog: async (id, fields) => {
-    await apiFetch(`${API_URL}/logs/${id}`, {
+    const res = await apiFetch(`${API_URL}/logs/${id}`, {
       method: "PUT",
       body: JSON.stringify(fields),
     })
+    if (!res.ok) throw new Error(await res.text() || "Failed to update log")
     await get().sync()
   },
 
   deleteLog: async (id) => {
-    await apiFetch(`${API_URL}/logs/${id}`, {
+    const res = await apiFetch(`${API_URL}/logs/${id}`, {
       method: "DELETE",
     })
+    if (!res.ok) throw new Error(await res.text() || "Failed to delete log")
     await get().sync()
   },
 }))

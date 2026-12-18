@@ -1,6 +1,6 @@
 "use client"
 import { Button } from "@/components/ui/button"
-import { Plus, Monitor, RefreshCw } from "lucide-react"
+import { Plus, RefreshCw } from "lucide-react"
 import { useConfigStore } from "@/store/config-store"
 import { useDeviceStore } from "@/store/device-store"
 import { Spinner } from "@/components/ui/spinner"
@@ -10,6 +10,7 @@ export function ExplorerHeader() {
   const sync = useConfigStore((state) => state.sync)
   const syncLoading = useConfigStore((state) => state.loading)
   const syncDevices = useDeviceStore((state) => state.sync)
+  const devicesLoading = useDeviceStore((state) => state.loading)
   const setPendingDeviceName = useDeviceStore(
     (state) => state.setPendingDeviceName
   )
@@ -17,6 +18,11 @@ export function ExplorerHeader() {
   async function handleSync() {
     try {
       await Promise.all([sync(), syncDevices()])
+      const configError = useConfigStore.getState().error
+      const deviceError = useDeviceStore.getState().error
+      if (configError || deviceError) {
+        throw new Error(configError ?? deviceError ?? "Couldn't synchronize")
+      }
       toast.success("Synchronized")
     } catch (err) {
       toast.error(
@@ -37,7 +43,7 @@ export function ExplorerHeader() {
           variant="ghost"
           className="p-1 m-0 gap-1"
           onClick={handleSync}
-          disabled={syncLoading}
+          disabled={syncLoading || devicesLoading}
         >
           {syncLoading ? (
             <Spinner />

@@ -96,25 +96,23 @@ export const useConfigStore = create<ConfigStore>()(
 
           set((state) => {
             const newIds = new Set(configs.map((c) => c.id))
-            const remaining = state.openedConfigs.filter((c) =>
-              newIds.has(c.id)
-            )
-            const removed = state.openedConfigs.filter(
-              (c) => !newIds.has(c.id)
-            )
-            removed.forEach((c) =>
-              useEditorStore.getState().closeFile(c.id)
-            )
-
-            for (const config of configs) {
-              if (state.openedConfigs.some((c) => c.id === config.id)) {
-                useEditorStore.getState().openFile(config.id, config.content)
+            const remaining = state.openedConfigs.flatMap((opened) => {
+              const refreshed = configs.find((config) => config.id === opened.id)
+              if (!refreshed) {
+                useEditorStore.getState().closeFile(opened.id)
+                return []
               }
-            }
+              useEditorStore.getState().openFile(refreshed.id, refreshed.content)
+              return [refreshed]
+            })
+            const selectedConfig = state.selectedConfig
+              ? configs.find((config) => config.id === state.selectedConfig?.id) ?? null
+              : null
 
             return {
               configs,
               openedConfigs: remaining,
+              selectedConfig,
               activeConfig: state.activeConfig &&
                 newIds.has(state.activeConfig)
                   ? state.activeConfig

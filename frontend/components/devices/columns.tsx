@@ -1,5 +1,5 @@
 "use client"
-import { useState, useRef, useEffect } from "react"
+import { useState, useRef } from "react"
 import { format } from "date-fns"
 import { ChevronDownIcon, MoreHorizontal, ArrowUpDown } from "lucide-react"
 import { Button } from "@/components/ui/button"
@@ -20,6 +20,13 @@ import {
 import { formatDate } from "@/lib/utils"
 import { ColumnDef } from "@tanstack/react-table"
 import { useDeviceStore } from "@/store/device-store"
+import { toast } from "sonner"
+
+function reportMutation(promise: Promise<void>) {
+  void promise.catch((error: unknown) => {
+    toast.error(error instanceof Error ? error.message : "Device update failed")
+  })
+}
 
 export type Device = {
   id: string
@@ -30,10 +37,14 @@ export type Device = {
 function TextCell({ value, rowId }: { value: string; rowId: string }) {
   const [editing, setEditing] = useState(false)
   const [localValue, setLocalValue] = useState(value)
+  const [lastValue, setLastValue] = useState(value)
   const updateDevice = useDeviceStore((s) => s.updateDevice)
   const ref = useRef<HTMLDivElement>(null)
 
-  useEffect(() => { setLocalValue(value) }, [value])
+  if (value !== lastValue) {
+    setLastValue(value)
+    setLocalValue(value)
+  }
 
   if (!editing) {
     return (
@@ -51,7 +62,7 @@ function TextCell({ value, rowId }: { value: string; rowId: string }) {
       ref={ref}
       onBlur={(e) => {
         if (ref.current && !ref.current.contains(e.relatedTarget as Node)) {
-          if (localValue !== value) updateDevice(rowId, { name: localValue })
+          if (localValue !== value) reportMutation(updateDevice(rowId, { name: localValue }))
           setEditing(false)
         }
       }}
@@ -94,7 +105,7 @@ function DateCell({ value, rowId }: { value: string; rowId: string }) {
 
   const save = () => {
     const newVal = `${format(dateState, "yyyy-MM-dd")} ${timeState}`
-    if (newVal !== value) updateDevice(rowId, { created_at: newVal })
+    if (newVal !== value) reportMutation(updateDevice(rowId, { created_at: newVal }))
     setEditing(false)
   }
 
@@ -174,9 +185,13 @@ export const columns: ColumnDef<Device>[] = [
   {
     id: "actions",
     meta: { width: "8%" },
-    cell: ({ row }) => {
-      const deleteDevice = useDeviceStore((s) => s.deleteDevice)
-      return (
+    cell: ({ row }) => <DeviceActions id={row.original.id} />,
+  },
+]
+
+function DeviceActions({ id }: { id: string }) {
+  const deleteDevice = useDeviceStore((s) => s.deleteDevice)
+  return (
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
             <Button variant="ghost" className="h-8 w-8 p-0">
@@ -186,12 +201,10 @@ export const columns: ColumnDef<Device>[] = [
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end" className="w-full">
             <DropdownMenuLabel>Actions</DropdownMenuLabel>
-            <DropdownMenuItem variant="destructive" onClick={() => deleteDevice(row.original.id)}>
+            <DropdownMenuItem variant="destructive" onClick={() => reportMutation(deleteDevice(id))}>
               Delete
             </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
-      )
-    },
-  },
-]
+  )
+}

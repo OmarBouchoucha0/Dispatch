@@ -1,7 +1,7 @@
 "use client"
 import { Button } from "@/components/ui/button"
 import { CommandPalette } from "@/components/navbar/command"
-import { GitCompare, GitMerge, ChevronDown, Clock, CalendarIcon } from "lucide-react"
+import { GitCompare, GitMerge, ChevronDown, Clock } from "lucide-react"
 import {
   DropdownMenu,
   DropdownMenuContent,

@@ -3,7 +3,6 @@ import {
   Card,
   CardAction,
   CardContent,
-  CardDescription,
   CardFooter,
   CardHeader,
   CardTitle,
@@ -54,7 +53,7 @@ export function Signup({ onSwitch }: SignupProps) {
       )
 
       if (!res.ok) {
-        toast.error("email already in use")
+        toast.error((await res.text()) || "Unable to create account")
         return
       }
       await refresh()
@@ -70,9 +69,6 @@ export function Signup({ onSwitch }: SignupProps) {
     <Card className="w-full max-w-sm relative z-10">
       <CardHeader>
         <CardTitle>Sign up</CardTitle>
-        <CardDescription>
-          Enter your credentials to create an account
-        </CardDescription>
         <CardAction>
           <Button variant="link" onClick={onSwitch} >
             Login
@@ -84,23 +80,23 @@ export function Signup({ onSwitch }: SignupProps) {
         <CardContent>
           <div className="flex flex-col gap-6">
             <div className="grid gap-2">
-              <Label>First Name</Label>
-              <Input type="text" value={firstName} onChange={e => setFirstName(e.target.value)} required />
+              <Label htmlFor="signup-first-name">First Name</Label>
+              <Input id="signup-first-name" type="text" autoComplete="given-name" value={firstName} onChange={e => setFirstName(e.target.value)} required />
             </div>
 
             <div className="grid gap-2">
-              <Label>Last Name</Label>
-              <Input type="text" value={lastName} onChange={e => setLastName(e.target.value)} required />
+              <Label htmlFor="signup-last-name">Last Name</Label>
+              <Input id="signup-last-name" type="text" autoComplete="family-name" value={lastName} onChange={e => setLastName(e.target.value)} required />
             </div>
 
             <div className="grid gap-2">
-              <Label>Email</Label>
-              <Input type="email" value={email} onChange={e => setEmail(e.target.value)} required />
+              <Label htmlFor="signup-email">Email</Label>
+              <Input id="signup-email" type="email" autoComplete="email" value={email} onChange={e => setEmail(e.target.value)} required />
             </div>
 
             <div className="grid gap-2">
-              <Label>Password</Label>
-              <Input type="password" value={password} onChange={e => setPassword(e.target.value)} required />
+              <Label htmlFor="signup-password">Password</Label>
+              <Input id="signup-password" type="password" autoComplete="new-password" value={password} onChange={e => setPassword(e.target.value)} minLength={8} maxLength={72} required />
             </div>
           </div>
         </CardContent>

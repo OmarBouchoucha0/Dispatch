@@ -3,7 +3,6 @@ import {
   Card,
   CardAction,
   CardContent,
-  CardDescription,
   CardFooter,
   CardHeader,
   CardTitle,
@@ -68,9 +67,6 @@ export function Login({ onSwitch }: LoginProps) {
     <Card className="w-full max-w-sm relative z-10">
       <CardHeader>
         <CardTitle>Login</CardTitle>
-        <CardDescription>
-          Enter your email below to login to your account
-        </CardDescription>
         <CardAction>
           <Button variant="link" onClick={onSwitch}>
             Sign Up
@@ -82,15 +78,15 @@ export function Login({ onSwitch }: LoginProps) {
         <CardContent>
           <div className="flex flex-col gap-6">
             <div className="grid gap-2">
-              <Label>Email</Label>
-              <Input type="email" value={email} onChange={e => setEmail(e.target.value)} required />
+              <Label htmlFor="login-email">Email</Label>
+              <Input id="login-email" type="email" autoComplete="email" value={email} onChange={e => setEmail(e.target.value)} required />
             </div>
 
             <div className="grid gap-2">
               <div className="flex items-center">
-                <Label htmlFor="password-spacing">Password</Label>
+                <Label htmlFor="login-password">Password</Label>
               </div>
-              <Input type="password" value={password} onChange={e => setPassword(e.target.value)} required />
+              <Input id="login-password" type="password" autoComplete="current-password" value={password} onChange={e => setPassword(e.target.value)} required />
             </div>
           </div>
         </CardContent>

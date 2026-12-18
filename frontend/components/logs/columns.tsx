@@ -1,5 +1,5 @@
 "use client"
-import { useState, useRef, useEffect } from "react"
+import { useState, useRef } from "react"
 import { format } from "date-fns"
 import { ChevronDownIcon, MoreHorizontal, ArrowUpDown } from "lucide-react"
 import { Button } from "@/components/ui/button"
@@ -37,6 +37,13 @@ import {
 import { useLogsStore } from "@/store/logs-store"
 import { useUserStore } from "@/store/users-store"
 import { useDeviceStore } from "@/store/device-store"
+import { toast } from "sonner"
+
+function reportMutation(promise: Promise<void>) {
+  void promise.catch((error: unknown) => {
+    toast.error(error instanceof Error ? error.message : "Log update failed")
+  })
+}
 
 export type Config = {
   id: string
@@ -54,10 +61,6 @@ function ActionCell({ value, rowId }: { value: string; rowId: string }) {
   const [selOpen, setSelOpen] = useState(false)
   const updateLog = useLogsStore((s) => s.updateLog)
   const ref = useRef<HTMLDivElement>(null)
-
-  useEffect(() => {
-    setLocalValue(value)
-  }, [value])
 
   if (!editing) {
     return (
@@ -84,7 +87,7 @@ function ActionCell({ value, rowId }: { value: string; rowId: string }) {
         value={localValue}
         onValueChange={(val) => {
           setLocalValue(val)
-          updateLog(rowId, { action: val })
+          reportMutation(updateLog(rowId, { action: val }))
         }}
         onOpenChange={(o) => {
           setSelOpen(o)
@@ -141,7 +144,7 @@ function UserCell({ value, rowId }: { value: string; rowId: string }) {
         items={userItems}
         onValueChange={(val) => {
           const v = val as string
-          if (v) updateLog(rowId, { user_id: v })
+          if (v) reportMutation(updateLog(rowId, { user_id: v }))
           setEditing(false)
         }}
         onOpenChange={(open) => {
@@ -205,7 +208,7 @@ function DeviceCell({ value, rowId }: { value: string; rowId: string }) {
         items={deviceItems}
         onValueChange={(val) => {
           const v = val as string
-          if (v) updateLog(rowId, { device_id: v })
+          if (v) reportMutation(updateLog(rowId, { device_id: v }))
           setEditing(false)
         }}
         onOpenChange={(open) => {
@@ -262,7 +265,7 @@ function DateCell({ value, rowId }: { value: string; rowId: string }) {
 
   const save = () => {
     if (pendingValue !== value) {
-      updateLog(rowId, { created_at: pendingValue })
+      reportMutation(updateLog(rowId, { created_at: pendingValue }))
     }
     setEditing(false)
   }
@@ -380,9 +383,13 @@ export const columns: ColumnDef<Config>[] = [
   {
     id: "actions",
     meta: { width: "7%" },
-    cell: ({ row }) => {
-      const deleteLog = useLogsStore((s) => s.deleteLog)
-      return (
+    cell: ({ row }) => <LogActions id={row.original.id} />,
+  },
+]
+
+function LogActions({ id }: { id: string }) {
+  const deleteLog = useLogsStore((s) => s.deleteLog)
+  return (
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
             <Button variant="ghost" className="h-8 w-8 p-0">
@@ -394,15 +401,13 @@ export const columns: ColumnDef<Config>[] = [
             <DropdownMenuLabel>Actions</DropdownMenuLabel>
             <DropdownMenuItem
               variant="destructive"
-              onClick={() => deleteLog(row.original.id)}
+              onClick={() => reportMutation(deleteLog(id))}
             >
               Delete
             </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
-      )
-    },
-  },
-]
+  )
+}
 
 

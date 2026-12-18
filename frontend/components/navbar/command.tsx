@@ -11,7 +11,6 @@ import {
   FilePlus,
   Monitor,
   GitCommitVertical,
-  RefreshCw,
 } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
@@ -31,7 +30,6 @@ import { useDeviceStore } from "@/store/device-store"
 import { useUiStore } from "@/store/ui-store"
 import { useAuth } from "@/components/auth/auth-provider"
 import { logout } from "@/lib/api"
-import { toast } from "sonner"
 
 export function CommandPalette() {
   const router = useRouter()
@@ -41,7 +39,6 @@ export function CommandPalette() {
   const setView = useUiStore((state) => state.setView)
   const open = useUiStore((state) => state.commandPaletteOpen)
   const setOpen = useUiStore((state) => state.setCommandPaletteOpen)
-  const sync = useConfigStore((state) => state.sync)
   const setAccountOpen = useUiStore((state) => state.setAccountOpen)
   const setSettingsOpen = useUiStore((state) => state.setSettingsOpen)
   const setCommitDialogOpen = useUiStore((state) => state.setCommitDialogOpen)
