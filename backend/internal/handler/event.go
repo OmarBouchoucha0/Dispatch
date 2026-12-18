@@ -2,20 +2,23 @@ package handler
 
 import (
 	"encoding/json"
+	"errors"
 	"log/slog"
 	"net/http"
+	"strings"
 	"time"
 
 	"github.com/OmarBouchoucha0/Dispatch/backend/internal/auth"
 	"github.com/OmarBouchoucha0/Dispatch/backend/internal/db"
 	"github.com/go-chi/chi/v5"
+	"github.com/jackc/pgx/v5"
 )
 
 type ScheduleEventRequest struct {
-	Name         string          `json:"name"`
-	ScheduledAt  time.Time       `json:"scheduled_at"`
+	Name          string          `json:"name"`
+	ScheduledAt   time.Time       `json:"scheduled_at"`
 	ConfigsBefore json.RawMessage `json:"configs_before"`
-	ConfigsAfter json.RawMessage `json:"configs_after"`
+	ConfigsAfter  json.RawMessage `json:"configs_after"`
 	DevicesBefore json.RawMessage `json:"devices_before"`
 	DevicesAfter  json.RawMessage `json:"devices_after"`
 }
@@ -108,6 +111,49 @@ func ScheduleEvent(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "invalid configs_after", http.StatusBadRequest)
 		return
 	}
+	if items == nil {
+		http.Error(w, "configs_after must be an array", http.StatusBadRequest)
+		return
+	}
+	type requestedDevice struct {
+		ID   string `json:"id"`
+		Name string `json:"name"`
+	}
+	var requestedDevices []requestedDevice
+	if len(req.DevicesAfter) == 0 || string(req.DevicesAfter) == "null" || json.Unmarshal(req.DevicesAfter, &requestedDevices) != nil || requestedDevices == nil {
+		http.Error(w, "devices_after must be an array", http.StatusBadRequest)
+		return
+	}
+	deviceIDs := make(map[string]struct{}, len(requestedDevices))
+	deviceNames := make(map[string]struct{}, len(requestedDevices))
+	for _, device := range requestedDevices {
+		if device.ID == "" || device.Name == "" {
+			http.Error(w, "each device requires an id and name", http.StatusBadRequest)
+			return
+		}
+		if _, exists := deviceIDs[device.ID]; exists {
+			http.Error(w, "devices_after contains duplicate ids", http.StatusBadRequest)
+			return
+		}
+		deviceIDs[device.ID] = struct{}{}
+		if _, exists := deviceNames[device.Name]; exists {
+			http.Error(w, "devices_after contains duplicate names", http.StatusBadRequest)
+			return
+		}
+		deviceNames[device.Name] = struct{}{}
+		if strings.HasPrefix(device.ID, "local-") {
+			continue
+		}
+		if _, err := db.GetDeviceByID(ctx, device.ID); err != nil {
+			if errors.Is(err, pgx.ErrNoRows) {
+				http.Error(w, "devices_after references an unknown device", http.StatusBadRequest)
+			} else {
+				slog.Error("validate device snapshot", "error", err)
+				http.Error(w, http.StatusText(http.StatusInternalServerError), http.StatusInternalServerError)
+			}
+			return
+		}
+	}
 
 	type enrichedItem struct {
 		DeviceID   string          `json:"device_id"`
@@ -118,10 +164,29 @@ func ScheduleEvent(w http.ResponseWriter, r *http.Request) {
 
 	enriched := make([]enrichedItem, len(items))
 	for i, item := range items {
+		if item.DeviceID == "" || item.Name == "" || !json.Valid(item.Content) || string(item.Content) == "null" {
+			http.Error(w, "each config requires a device_id, name, and JSON content", http.StatusBadRequest)
+			return
+		}
+		if _, included := deviceIDs[item.DeviceID]; !included {
+			http.Error(w, "config references a device missing from devices_after", http.StatusBadRequest)
+			return
+		}
 		device, err := db.GetDeviceByID(ctx, item.DeviceID)
 		deviceName := item.DeviceName
 		if err == nil {
 			deviceName = device.Name
+		} else if !strings.HasPrefix(item.DeviceID, "local-") {
+			if !errors.Is(err, pgx.ErrNoRows) {
+				slog.Error("validate config device", "error", err)
+				http.Error(w, http.StatusText(http.StatusInternalServerError), http.StatusInternalServerError)
+				return
+			}
+			http.Error(w, "config references an unknown device", http.StatusBadRequest)
+			return
+		} else if deviceName == "" {
+			http.Error(w, "new devices require a name", http.StatusBadRequest)
+			return
 		}
 
 		enriched[i] = enrichedItem{

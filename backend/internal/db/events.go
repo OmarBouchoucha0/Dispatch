@@ -3,6 +3,7 @@ package db
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"time"
 )
 
@@ -155,24 +156,8 @@ func GetEventByID(ctx context.Context, id string) (*Event, error) {
 	return &e, nil
 }
 
-func UpdateEventDeployed(ctx context.Context, id string, configsBefore json.RawMessage) error {
-	_, err := Pool.Exec(
-		ctx,
-		`
-		UPDATE events
-		SET status = 'deployed',
-		    configs_before = $1,
-		    deployed_at = NOW()
-		WHERE id = $2
-		`,
-		configsBefore,
-		id,
-	)
-	return err
-}
-
 func CancelEvent(ctx context.Context, id string) error {
-	_, err := Pool.Exec(
+	command, err := Pool.Exec(
 		ctx,
 		`
 		UPDATE events
@@ -181,5 +166,11 @@ func CancelEvent(ctx context.Context, id string) error {
 		`,
 		id,
 	)
-	return err
+	if err != nil {
+		return err
+	}
+	if command.RowsAffected() == 0 {
+		return errors.New("event is not pending")
+	}
+	return nil
 }

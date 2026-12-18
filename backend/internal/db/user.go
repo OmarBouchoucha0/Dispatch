@@ -112,7 +112,7 @@ func GetUsers(ctx context.Context) ([]User, error) {
 }
 
 func UpdatePassword(ctx context.Context, userID, passwordHash string) error {
-	_, err := Pool.Exec(
+	cmd, err := Pool.Exec(
 		ctx,
 		`
 		UPDATE users
@@ -121,11 +121,14 @@ func UpdatePassword(ctx context.Context, userID, passwordHash string) error {
 		`,
 		passwordHash, userID,
 	)
+	if err == nil && cmd.RowsAffected() == 0 {
+		return ErrUserNotFound
+	}
 	return err
 }
 
 func UpdateUser(ctx context.Context, userID, firstName, lastName, email string) error {
-	_, err := Pool.Exec(
+	cmd, err := Pool.Exec(
 		ctx,
 		`
 		UPDATE users
@@ -134,10 +137,13 @@ func UpdateUser(ctx context.Context, userID, firstName, lastName, email string) 
 		`,
 		firstName, lastName, email, userID,
 	)
+	if err == nil && cmd.RowsAffected() == 0 {
+		return ErrUserNotFound
+	}
 	return err
 }
 
-func UpdateUserByID(ctx context.Context, id string, firstName, lastName, email *string) error {
+func UpdateUserByID(ctx context.Context, id string, firstName, lastName, email *string, createdAt *time.Time) error {
 	query := `UPDATE users SET `
 	args := []any{}
 	argIdx := 1
@@ -158,6 +164,11 @@ func UpdateUserByID(ctx context.Context, id string, firstName, lastName, email *
 		args = append(args, *email)
 		argIdx++
 	}
+	if createdAt != nil {
+		sets = append(sets, fmt.Sprintf("created_at = $%d", argIdx))
+		args = append(args, *createdAt)
+		argIdx++
+	}
 
 	if len(sets) == 0 {
 		return nil
@@ -167,18 +178,24 @@ func UpdateUserByID(ctx context.Context, id string, firstName, lastName, email *
 	query += fmt.Sprintf(" WHERE id = $%d", argIdx)
 	args = append(args, id)
 
-	_, err := Pool.Exec(ctx, query, args...)
+	cmd, err := Pool.Exec(ctx, query, args...)
+	if err == nil && cmd.RowsAffected() == 0 {
+		return ErrUserNotFound
+	}
 	return err
 }
 
 func DeleteUser(ctx context.Context, id string) error {
-	_, err := Pool.Exec(
+	cmd, err := Pool.Exec(
 		ctx,
 		`
 		DELETE FROM users WHERE id = $1
 		`,
 		id,
 	)
+	if err == nil && cmd.RowsAffected() == 0 {
+		return ErrUserNotFound
+	}
 	return err
 }
 

@@ -21,6 +21,7 @@ func Connect(ctx context.Context, url string) error {
 
 	if err := db.Ping(ctx); err != nil {
 		slog.Error("Unable to connect to database", "error", err)
+		db.Close()
 		return err
 	}
 	slog.Info("Database connected")

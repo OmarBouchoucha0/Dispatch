@@ -31,7 +31,7 @@ func ListDevices(w http.ResponseWriter, r *http.Request) {
 	}
 	w.Header().Set("Content-Type", "application/json")
 
-	var res []ListDevicesResponse
+	res := make([]ListDevicesResponse, 0, len(devices))
 
 	for _, device := range devices {
 		res = append(res, ListDevicesResponse{
@@ -184,7 +184,8 @@ func UpdateDevice(w http.ResponseWriter, r *http.Request) {
 	id := chi.URLParam(r, "id")
 
 	var req struct {
-		Name *string `json:"name"`
+		Name      *string `json:"name"`
+		CreatedAt *string `json:"created_at"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		slog.Error("json decoding", "error", err)
@@ -192,7 +193,17 @@ func UpdateDevice(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if err := db.UpdateDevice(ctx, id, req.Name); err != nil {
+	var createdAt *time.Time
+	if req.CreatedAt != nil {
+		parsed, err := time.ParseInLocation("2006-01-02 15:04:05", *req.CreatedAt, getLocation(r))
+		if err != nil {
+			http.Error(w, "invalid created_at format", http.StatusBadRequest)
+			return
+		}
+		createdAt = &parsed
+	}
+
+	if err := db.UpdateDevice(ctx, id, req.Name, createdAt); err != nil {
 		slog.Error("update device", "error", err)
 		http.Error(w, http.StatusText(http.StatusUnprocessableEntity), http.StatusUnprocessableEntity)
 		return

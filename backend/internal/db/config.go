@@ -74,16 +74,17 @@ func AddConfig(ctx context.Context, config *Config) (string, error) {
 	return action, nil
 }
 
-func RenameConfig(ctx context.Context, originalName string, newName string) error {
+func RenameConfig(ctx context.Context, deviceID, originalName, newName string) error {
 	cmd, err := Pool.Exec(
 		ctx,
 		`
 		UPDATE configs
 		SET name = $1,
 		    updated_at = NOW()
-		WHERE name = $2
+		WHERE device_id = $2 AND name = $3
 		`,
 		newName,
+		deviceID,
 		originalName,
 	)
 	if err != nil {

@@ -21,10 +21,13 @@ var (
 )
 
 func init() {
-	if os.Getenv("DEV") == "true" {
-		cookieSameSite = http.SameSiteLaxMode
-		cookieSecure = false
-	} else {
+	// Dev-friendly default: logins work over plain HTTP from localhost or
+	// another machine on the LAN. Set PROD=true when serving over HTTPS to
+	// use cross-site, secure cookies instead.
+	cookieSameSite = http.SameSiteLaxMode
+	cookieSecure = false
+
+	if os.Getenv("PROD") == "true" {
 		cookieSameSite = http.SameSiteNoneMode
 		cookieSecure = true
 	}
@@ -48,6 +51,10 @@ func checkPassword(password string, hash string) bool {
 	return err == nil
 }
 
+func validPassword(password string) bool {
+	return len(password) >= 8 && len([]byte(password)) <= 72
+}
+
 type ListUsersRequest struct {
 	ID        string    `json:"id"`
 	FirstName string    `json:"first_name"`
@@ -67,7 +74,7 @@ func ListUsers(w http.ResponseWriter, r *http.Request) {
 	}
 	w.Header().Set("Content-Type", "application/json")
 
-	var req []ListUsersRequest
+	req := make([]ListUsersRequest, 0, len(users))
 
 	for _, user := range users {
 		req = append(req, ListUsersRequest{ID: user.ID, FirstName: user.FirstName, LastName: user.LastName, Email: user.Email, CreatedAt: user.CreatedAt.In(loc)})
@@ -100,6 +107,10 @@ func AddUser(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		slog.Error("json decoding", "error", err)
 		http.Error(w, "invalid JSON", http.StatusBadRequest)
+		return
+	}
+	if !validPassword(req.Password) {
+		http.Error(w, "password must be 8 to 72 bytes", http.StatusBadRequest)
 		return
 	}
 	pHash, err := hashPassword(req.Password)
@@ -188,6 +199,10 @@ func Signup(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		slog.Error("json decoding", "error", err)
 		http.Error(w, "invalid JSON", http.StatusBadRequest)
+		return
+	}
+	if !validPassword(req.Password) {
+		http.Error(w, "password must be 8 to 72 bytes", http.StatusBadRequest)
 		return
 	}
 	pHash, err := hashPassword(req.Password)
@@ -326,6 +341,10 @@ func ChangePassword(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "current password is incorrect", http.StatusUnauthorized)
 		return
 	}
+	if !validPassword(req.NewPassword) {
+		http.Error(w, "new password must be 8 to 72 bytes", http.StatusBadRequest)
+		return
+	}
 
 	pHash, err := hashPassword(req.NewPassword)
 	if err != nil {
@@ -391,6 +410,7 @@ func UpdateUser(w http.ResponseWriter, r *http.Request) {
 		FirstName *string `json:"first_name"`
 		LastName  *string `json:"last_name"`
 		Email     *string `json:"email"`
+		CreatedAt *string `json:"created_at"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		slog.Error("json decoding", "error", err)
@@ -398,7 +418,17 @@ func UpdateUser(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if err := db.UpdateUserByID(ctx, id, req.FirstName, req.LastName, req.Email); err != nil {
+	var createdAt *time.Time
+	if req.CreatedAt != nil {
+		parsed, err := time.ParseInLocation("2006-01-02 15:04:05", *req.CreatedAt, getLocation(r))
+		if err != nil {
+			http.Error(w, "invalid created_at format", http.StatusBadRequest)
+			return
+		}
+		createdAt = &parsed
+	}
+
+	if err := db.UpdateUserByID(ctx, id, req.FirstName, req.LastName, req.Email, createdAt); err != nil {
 		slog.Error("update user", "error", err)
 		http.Error(w, http.StatusText(http.StatusUnprocessableEntity), http.StatusUnprocessableEntity)
 		return

@@ -110,8 +110,7 @@ func RenameDevice(ctx context.Context, originalName string, newName string) erro
 		ctx,
 		`
 		UPDATE devices
-		SET name = $1,
-		    updated_at = NOW()
+		SET name = $1
 		WHERE name = $2
 		`,
 		newName,
@@ -148,7 +147,7 @@ func DeleteDevice(ctx context.Context, name string) error {
 	return nil
 }
 
-func UpdateDevice(ctx context.Context, id string, name *string) error {
+func UpdateDevice(ctx context.Context, id string, name *string, createdAt *time.Time) error {
 	query := `UPDATE devices SET `
 	args := []any{}
 	argIdx := 1
@@ -157,6 +156,11 @@ func UpdateDevice(ctx context.Context, id string, name *string) error {
 	if name != nil {
 		sets = append(sets, fmt.Sprintf("name = $%d", argIdx))
 		args = append(args, *name)
+		argIdx++
+	}
+	if createdAt != nil {
+		sets = append(sets, fmt.Sprintf("created_at = $%d", argIdx))
+		args = append(args, *createdAt)
 		argIdx++
 	}
 
@@ -168,7 +172,10 @@ func UpdateDevice(ctx context.Context, id string, name *string) error {
 	query += fmt.Sprintf(" WHERE id = $%d", argIdx)
 	args = append(args, id)
 
-	_, err := Pool.Exec(ctx, query, args...)
+	cmd, err := Pool.Exec(ctx, query, args...)
+	if err == nil && cmd.RowsAffected() == 0 {
+		return errors.New("device not found")
+	}
 	return err
 }
 

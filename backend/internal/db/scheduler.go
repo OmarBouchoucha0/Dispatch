@@ -47,6 +47,13 @@ func DeployEvent(ctx context.Context, event Event) error {
 		return fmt.Errorf("begin tx: %w", err)
 	}
 	defer tx.Rollback(ctx)
+	var status string
+	if err := tx.QueryRow(ctx, `SELECT status FROM events WHERE id = $1 FOR UPDATE`, event.ID).Scan(&status); err != nil {
+		return fmt.Errorf("lock event: %w", err)
+	}
+	if status != "pending" {
+		return fmt.Errorf("event %s is not pending (status %s)", event.ID, status)
+	}
 
 	type snapshotRow struct {
 		DeviceID   string          `json:"device_id"`
@@ -174,7 +181,11 @@ func DeployEvent(ctx context.Context, event Event) error {
 		return fmt.Errorf("marshal snapshot: %w", err)
 	}
 
-	if err := UpdateEventDeployed(ctx, event.ID, snapshotJSON); err != nil {
+	if _, err := tx.Exec(ctx, `
+		UPDATE events
+		SET status = 'deployed', configs_before = $1, deployed_at = NOW()
+		WHERE id = $2 AND status = 'pending'
+	`, snapshotJSON, event.ID); err != nil {
 		return fmt.Errorf("update event: %w", err)
 	}
 
@@ -191,11 +202,25 @@ func applyDeviceChanges(ctx context.Context, tx pgx.Tx, event Event) (map[string
 		return nil, nil
 	}
 
+	// Reconcile against the live state at deployment time. The event's saved
+	// devices_before is useful for display, but it can be stale by the time a
+	// scheduled event runs.
+	rows, err := tx.Query(ctx, `SELECT id, name FROM devices`)
+	if err != nil {
+		return nil, fmt.Errorf("list devices before deployment: %w", err)
+	}
 	var devicesBefore []deviceSnapshot
-	if event.DevicesBefore != nil && len(*event.DevicesBefore) > 0 && string(*event.DevicesBefore) != "null" {
-		if err := json.Unmarshal(*event.DevicesBefore, &devicesBefore); err != nil {
-			return nil, fmt.Errorf("parse devices_before: %w", err)
+	for rows.Next() {
+		var device deviceSnapshot
+		if err := rows.Scan(&device.ID, &device.Name); err != nil {
+			rows.Close()
+			return nil, fmt.Errorf("scan devices before deployment: %w", err)
 		}
+		devicesBefore = append(devicesBefore, device)
+	}
+	rows.Close()
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("read devices before deployment: %w", err)
 	}
 	var devicesAfter []deviceSnapshot
 	if err := json.Unmarshal(event.DevicesAfter, &devicesAfter); err != nil {

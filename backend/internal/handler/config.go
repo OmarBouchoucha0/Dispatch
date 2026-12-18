@@ -27,7 +27,7 @@ func ListConfigs(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	var res []ConfigListResponse
+	res := make([]ConfigListResponse, 0, len(configs))
 	for _, config := range configs {
 		device, err := db.GetDeviceByID(ctx, config.DeviceID)
 		if err != nil {
@@ -79,6 +79,9 @@ func ListConfigsByDeviceName(w http.ResponseWriter, r *http.Request) {
 		slog.Error("get configs by device", "error", err)
 		http.Error(w, http.StatusText(http.StatusInternalServerError), http.StatusInternalServerError)
 		return
+	}
+	if configs == nil {
+		configs = []db.DeviceConfig{}
 	}
 
 	w.Header().Set("Content-Type", "application/json")
@@ -175,7 +178,7 @@ func RenameConfig(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "invalid JSON", http.StatusBadRequest)
 		return
 	}
-	err = db.RenameConfig(ctx, req.Name, req.NewName)
+	err = db.RenameConfig(ctx, req.DeviceID, req.Name, req.NewName)
 	if err != nil {
 		slog.Error("coudnt add config", "error", err)
 		http.Error(w, http.StatusText(http.StatusUnprocessableEntity), http.StatusUnprocessableEntity)

@@ -4,7 +4,9 @@ import (
 	"context"
 	"fmt"
 	"log/slog"
+	"net"
 	"net/http"
+	"net/url"
 	"os"
 	"strings"
 	"time"
@@ -20,29 +22,31 @@ import (
 func main() {
 	logger := slog.New(slog.NewTextHandler(os.Stdout, nil))
 	slog.SetDefault(logger)
+	if os.Getenv("PROD") == "true" && len(os.Getenv("JWT_SECRET")) < 32 {
+		slog.Error("JWT_SECRET must contain at least 32 characters when PROD=true")
+		os.Exit(1)
+	}
 
 	ctx := context.Background()
 	dbURL := getEnv("DATABASE_URL", "")
 	if dbURL == "" {
-		dbURL = fmt.Sprintf(
-			"postgres://%s:%s@%s:%s/%s",
-			getEnv("DB_USER", "omar"),
-			getEnv("DB_PASSWORD", "omar2001"),
-			getEnv("DB_HOST", "localhost"),
-			getEnv("DB_PORT", "5432"),
-			getEnv("DB_NAME", "dispatch"),
-		)
+		dbURL = (&url.URL{
+			Scheme: "postgres",
+			User:   url.UserPassword(getEnv("DB_USER", "omar"), getEnv("DB_PASSWORD", "omar2001")),
+			Host:   net.JoinHostPort(getEnv("DB_HOST", "localhost"), getEnv("DB_PORT", "5432")),
+			Path:   "/" + getEnv("DB_NAME", "dispatch"),
+		}).String()
 	}
 	slog.Info("Connecting to database")
 	if err := db.Connect(ctx, dbURL); err != nil {
 		slog.Error("Database failed", "error", err)
-		return
+		os.Exit(1)
 	}
 	defer db.Pool.Close()
 	dbURL = addSSLMode(dbURL)
 	if err := db.RunMigrations(dbURL); err != nil {
 		slog.Error("Migration failed", "error", err)
-		return
+		os.Exit(1)
 	}
 	go db.StartScheduler(ctx, 30*time.Second)
 
@@ -92,17 +96,17 @@ func mount() http.Handler {
 	r.Use(middleware.ClientIPFromRemoteAddr)
 	r.Use(middleware.Logger)
 	r.Use(middleware.Recoverer)
+	allowedOrigins := make(map[string]struct{})
+	for _, origin := range strings.Split(os.Getenv("ALLOWED_ORIGINS"), ",") {
+		origin = strings.TrimSpace(origin)
+		if origin != "" {
+			allowedOrigins[origin] = struct{}{}
+		}
+	}
 	r.Use(cors.Handler(cors.Options{
 		AllowOriginFunc: func(r *http.Request, origin string) bool {
-			if origin == "http://localhost:3000" {
-				return true
-			}
-
-			if strings.HasSuffix(origin, ".vercel.app") {
-				return true
-			}
-
-			return false
+			_, ok := allowedOrigins[origin]
+			return ok
 		},
 		AllowedMethods: []string{
 			"GET",
@@ -111,12 +115,7 @@ func mount() http.Handler {
 			"DELETE",
 			"OPTIONS",
 		},
-		AllowedHeaders: []string{
-			"Accept",
-			"Content-Type",
-			"Authorization",
-			"X-Timezone",
-		},
+		AllowedHeaders:   []string{"*"},
 		AllowCredentials: true,
 		MaxAge:           300,
 	}))
@@ -145,11 +144,10 @@ func mount() http.Handler {
 	})
 
 	r.Route("/config", func(r chi.Router) {
-		r.Get("/{name}", handler.ListConfigsByDeviceName)
-
 		r.Group(func(r chi.Router) {
 			r.Use(auth.Middleware, handler.TimezoneMiddleware)
 
+			r.Get("/{name}", handler.ListConfigsByDeviceName)
 			r.Get("/", handler.ListConfigs)
 			r.Post("/", handler.AddConfig)
 			r.Post("/commit", handler.CommitConfigs)

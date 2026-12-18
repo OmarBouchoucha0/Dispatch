@@ -23,38 +23,19 @@ func ListLogs(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	loc := getLocation(r)
 
-	logs, err := db.GetLogs(ctx)
+	logs, err := db.GetLogsWithNames(ctx)
 	if err != nil {
 		slog.Error("couldn't get logs", "error", err)
 		http.Error(w, http.StatusText(http.StatusUnprocessableEntity), http.StatusUnprocessableEntity)
 		return
 	}
 
-	var res []LogsListResponse
-
+	res := make([]LogsListResponse, 0, len(logs))
 	for _, log := range logs {
-		user, err := db.GetUserByID(ctx, log.UserID)
-		if err != nil {
-			slog.Error("get user", "error", err)
-			http.Error(w, http.StatusText(http.StatusInternalServerError), http.StatusInternalServerError)
-			return
-		}
-
-		device, err := db.GetDeviceByID(ctx, log.DeviceID)
-		if err != nil {
-			slog.Error("get device", "error", err)
-			http.Error(w, http.StatusText(http.StatusInternalServerError), http.StatusInternalServerError)
-			return
-		}
-
-		userName := user.FirstName
-		if userName == "" {
-			userName = user.Email
-		}
 		res = append(res, LogsListResponse{
 			ID:         log.ID,
-			UserName:   userName,
-			DeviceName: device.Name,
+			UserName:   log.UserName,
+			DeviceName: log.DeviceName,
 			Action:     log.Action,
 			CreatedAt:  log.CreatedAt.In(loc).Format("2006-01-02 15:04:05"),
 		})
@@ -87,7 +68,7 @@ func UpdateLog(w http.ResponseWriter, r *http.Request) {
 
 	var createdAt *time.Time
 	if req.CreatedAt != nil {
-		t, err := time.Parse("2006-01-02 15:04:05", *req.CreatedAt)
+		t, err := time.ParseInLocation("2006-01-02 15:04:05", *req.CreatedAt, getLocation(r))
 		if err != nil {
 			slog.Error("parse created_at", "error", err)
 			http.Error(w, "invalid created_at format", http.StatusBadRequest)
