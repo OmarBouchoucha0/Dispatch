@@ -1,7 +1,8 @@
 "use client"
 
 import { useEffect, useRef, useState } from "react"
-import Editor, { OnMount, loader } from "@monaco-editor/react"
+import Editor, { OnMount } from "@monaco-editor/react"
+import { loader } from "@/lib/monaco-loader"
 import { usePreferencesStore } from "@/store/preferences-store"
 import { useUiStore } from "@/store/ui-store"
 import { useTheme } from "next-themes"

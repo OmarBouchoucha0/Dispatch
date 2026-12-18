@@ -8,11 +8,9 @@ import { useDeviceStore } from "@/store/device-store"
 import { usePreferencesStore } from "@/store/preferences-store"
 
 
-export const API_URL = process.env.NEXT_PUBLIC_API_URL!
-
-if (!API_URL) {
-  throw new Error("NEXT_PUBLIC_API_URL is not defined")
-}
+// Browser requests use the same-origin proxy by default, which works from
+// localhost and from any LAN hostname/IP used to open the frontend.
+export const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "/api"
 
 export function apiFetch(url: string, opts?: RequestInit): Promise<Response> {
   const timezone = Intl.DateTimeFormat().resolvedOptions().timeZone

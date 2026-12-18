@@ -3,6 +3,10 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
+    "postinstall": "node scripts/prepare-monaco.mjs",
+    "predev": "node scripts/prepare-monaco.mjs",
+    "prebuild": "node scripts/prepare-monaco.mjs",
+    "prestart": "node scripts/prepare-monaco.mjs",
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
